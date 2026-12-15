@@ -1,25 +1,25 @@
-# dsh-md-studio v1.3.14 — DSH 0.2.2-rc.5 Compatibility Verification
+# dsh-md-studio v1.3.18 — DSH 0.2.2-rc.5 / 0.3.0+ Compatibility Verification
 
-**Date**: 2026-11-21  
-**Plugin Version**: 1.3.14  
-**DSH Kernel**: 0.2.2-rc.5（实测安装版本，`dsh --version`）  
-**Declared Support**: `>=0.2.2-rc.5 <0.3.0-0`
+**Date**: 2026-12-15  
+**Plugin Version**: 1.3.18  
+**DSH Kernels Verified**: `0.2.2-rc.5`, `0.3.0-rc.2`  
+**Declared Support**: `>=0.2.2-rc.5`
 
 ## Version Range Policy
 
-本插件只声明**实际验证过的内核下限**：`0.2.2-rc.5`。
+本插件只声明**实际验证过的内核下限**：`0.2.2-rc.5`，并已放开 `0.3.0+` 兼容范围。
 
-- ✅ 声明最低版本 = 实测验证版本，两者一致
+- ✅ 声明最低版本 = 实测验证版本（`0.2.2-rc.5`），并在 `0.3.0-rc.2` 完成全部 API 核查与 React 19 回归测试
 - ❌ 不再声称支持 `0.2.0-rc.2` / `0.2.2-rc.3` / `0.2.2-rc.4` —— 这些版本从未验证，此前的下限声明夸大了兼容范围
 - 更低的内核版本属于「未验证」，不承诺可用；如在这些版本上遇到问题，欢迎提 issue
 
 ## Version Range Validation
 
-✅ **DSH 0.2.2-rc.5 is the declared and verified baseline**
+✅ **DSH 0.2.2-rc.5 and DSH 0.3.0-rc.2 (0.3.0+) are verified**
 
 - Minimum: 0.2.2-rc.5
-- Verified: 0.2.2-rc.5
-- Maximum: < 0.3.0-0
+- Verified: 0.2.2-rc.5, 0.3.0-rc.2
+- Upper bound: none (`>=0.2.2-rc.5`, supports 0.3.0+)
 
 ## Test Suite Results
 
@@ -85,14 +85,14 @@ All test scenarios passed:
 
 ## Breaking Changes Check
 
-**No breaking changes detected** between DSH 0.2.2-rc.3 (development reference) and 0.2.2-rc.5 (verified baseline):
+### DSH 0.2.2-rc.5 → 0.3.0-rc.2 (v0.3.0+) Audit
 
-- Plugin activation mechanism: ✅ Compatible
-- Client injection lifecycle: ✅ Compatible
-- File preview slot: ✅ Compatible
-- Chat message DOM structure: ✅ Compatible
-- Theme variables: ✅ Compatible
-- HMR (Hot Module Reload): ✅ Compatible
+- **React 19 client runtime (`v0.2.3-alpha.2/react-19-client-runtime`)**: ✅ Compatible (`peerDependencies.react: "^18.2.0 || ^19"`, `external: ["react"]`, no removed React 18 APIs; browser regression suite upgraded to and verified on React 19.3.1).
+- **`useTheme` standard prop (`v0.2.3-alpha.2/theme-standard-prop`)**: ✅ Adapted (`MarkdownBody` consumes `useTheme(s => s?.active?.colorScheme === 'dark')` when provided and falls back to DOM theme attributes on 0.2.x; chat watcher subscribes to optional `ctx.on('theme/change')` / `ctx.get('theme')` with color-scheme deduplication).
+- **File preview slot (`sidebar.right.tab.document`, key `@deepseek-ai/dsh-client-ui-sidebar-documentpreview/markdown`)**: ✅ Verified via live Cordis Inspect (`content`, `resourceAddress`, `useResource`, `api/file`, `dsh-resource://file/session/...` unchanged).
+- **Host services (`webServer`, `systemPrompt`, `skills`)**: ✅ Verified via live Cordis Inspect (`ctx.webServer.register`, `ctx.systemPrompt.section` with stable name, `ctx.skills.registerProvider` with `BUNDLED_SKILL_RANK = 600` unchanged).
+- **Chat message DOM structure & `--dsw-alias-*` theme tokens**: ✅ Verified (`CodeBlock` renders `<pre><code>`, all 8 `--dsw-alias-*` tokens remain in the live theme token registry).
+- **DOM roots for Factory / HOC / List slots**: ✅ Unaffected (plugin CSS and watchers only use `:scope >` / `>` inside self-owned cards and `pre > code`).
 
 ## Plugin Manager Status
 
@@ -107,7 +107,7 @@ All test scenarios passed:
 
 ## Conclusion
 
-✅ **dsh-md-studio v1.3.14 is fully compatible with DSH 0.2.2-rc.5**
+✅ **dsh-md-studio v1.3.18 is compatible with DSH 0.2.2-rc.5 and DSH 0.3.0+ (verified on 0.3.0-rc.2)**
 
 All features work as expected:
 - File preview rendering
@@ -135,7 +135,7 @@ After installation, **restart DSH completely** (not just refresh) to activate th
 
 ## Version Support Matrix
 
-| DSH Version | dsh-md-studio 1.3.14 | Notes |
+| DSH Version | dsh-md-studio 1.3.18 | Notes |
 |-------------|----------------------|-------|
 | 0.2.0-rc.2  | ❌ Not advertised | Never verified — previous lower bound claimed unverified support |
 | 0.2.0-rc.3  | ❌ Not advertised | Never verified |
@@ -143,8 +143,9 @@ After installation, **restart DSH completely** (not just refresh) to activate th
 | 0.2.2-rc.3  | ❌ Not advertised | Development reference only, not a verified baseline |
 | 0.2.2-rc.4  | ❌ Not advertised | Never verified |
 | 0.2.2-rc.5  | ✅ Verified | Declared minimum, re-tested 2026-11-21 on v1.3.14 |
-| 0.3.0+      | ❌ Not supported | Breaking changes expected |
+| 0.3.0-rc.2  | ✅ Verified | Verified 2026-12-15 on React 19.3.1 + live DSH 0.3.0-rc.2 API audit |
+| 0.3.0+      | ✅ Supported | Covered by `engines.dsh: ">=0.2.2-rc.5"` |
 
 ---
 
-**Next Review**: When DSH 0.3.0 is released, re-validate compatibility and update engines declaration if needed.
+**Next Review**: Re-validate if a future DSH release changes `sidebar.right.tab.document`, `ctx.skills.registerProvider`, or `ctx.webServer.register`.

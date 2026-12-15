@@ -14,18 +14,11 @@ const MARKDOWN_KEY = '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/markdow
 
 function darkMode() { return document.body.hasAttribute('data-ds-dark-theme') || document.documentElement.dataset.theme === 'dark'; }
 
-export function MarkdownBody({ content, resourceAddress, useResource }) {
+function MarkdownBodyView({ content, resourceAddress, useResource, dark }) {
   const resource = useResource(resourceAddress);
   const absolutePath = resource.value?.absolutePath;
   const root = useRef(null);
-  const [dark, setDark] = useState(darkMode);
   const [source, setSource] = useState(false);
-  useEffect(() => {
-    const observer = new MutationObserver(() => setDark(darkMode()));
-    observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => observer.disconnect();
-  }, []);
   useEffect(() => {
     if (!root.current || source || content.kind !== 'text') return;
     root.current.dataset.state = 'rendering';
@@ -40,12 +33,36 @@ export function MarkdownBody({ content, resourceAddress, useResource }) {
     };
   }, [content.kind, content.text, absolutePath, dark, source]);
   if (content.kind !== 'text') return React.createElement('p', null, '正在读取文档…');
-  return React.createElement('section', { className: 'mds-native', 'data-md-studio': '1.3.17' },
+  return React.createElement('section', { className: 'mds-native', 'data-md-studio': '1.3.18' },
     React.createElement('div', { className: 'mds-document-tools' },
       React.createElement('span', null, 'Markdown Studio'),
       React.createElement('button', { type: 'button', onClick: () => setSource(!source), 'aria-pressed': source }, source ? '阅读文档' : '查看源码')),
     source ? React.createElement('pre', { className: 'mds-raw-document' }, content.text)
       : React.createElement('div', { ref: root, 'data-document-markdown': true, 'data-mds-root': true }));
+}
+
+// DSH 0.3.0+ passes the standard `useTheme` hook to every Slot component; prefer
+// `active.colorScheme` when available and fall back to DOM attributes on older hosts.
+function ThemedMarkdownBody(props) {
+  const dark = Boolean(props.useTheme(s => s?.active?.colorScheme === 'dark'));
+  return React.createElement(MarkdownBodyView, { ...props, dark });
+}
+
+function DomThemedMarkdownBody(props) {
+  const [dark, setDark] = useState(darkMode);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setDark(darkMode()));
+    observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+  return React.createElement(MarkdownBodyView, { ...props, dark });
+}
+
+export function MarkdownBody(props) {
+  return typeof props.useTheme === 'function'
+    ? React.createElement(ThemedMarkdownBody, props)
+    : React.createElement(DomThemedMarkdownBody, props);
 }
 
 export function apply(ctx) {
@@ -68,11 +85,30 @@ export function apply(ctx) {
   // and re-renders everything on theme flips.
   ctx.effect(() => {
     if (typeof document === 'undefined' || !document.body) return;
-    const watcher = watchMermaid(document.body, { getDark: darkMode });
-    const themeObserver = new MutationObserver(() => watcher.rebuildAll());
+    const readThemeDark = (snapshot) => {
+      const fromEvent = snapshot?.active?.colorScheme;
+      if (fromEvent === 'dark' || fromEvent === 'light') return fromEvent === 'dark';
+      const fromService = ctx.get?.('theme')?.getTheme?.()?.active?.colorScheme;
+      if (fromService === 'dark' || fromService === 'light') return fromService === 'dark';
+      return darkMode();
+    };
+    let lastDark = readThemeDark();
+    const watcher = watchMermaid(document.body, { getDark: () => lastDark });
+    const syncTheme = (snapshot) => {
+      const nextDark = readThemeDark(snapshot);
+      if (nextDark === lastDark) return;
+      lastDark = nextDark;
+      watcher.rebuildAll();
+    };
+    const offTheme = typeof ctx.on === 'function' ? ctx.on('theme/change', syncTheme) : undefined;
+    const themeObserver = new MutationObserver(() => syncTheme());
     themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] });
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => { themeObserver.disconnect(); watcher.dispose(); };
+    return () => {
+      if (typeof offTheme === 'function') offTheme();
+      themeObserver.disconnect();
+      watcher.dispose();
+    };
   }, 'Markdown Studio: chat mermaid renderer');
   // This is DSH's native document body, not a second side panel or a turnTail override.
   ctx.slots.inject('sidebar.right.tab.document', () => ctx.slots.register({

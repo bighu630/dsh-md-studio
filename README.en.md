@@ -14,7 +14,7 @@ The rendering engine ships with the plugin — **fully offline** · no document 
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 [![GitHub release](https://img.shields.io/github/v/release/BioAIEvolu/dsh-md-studio)](https://github.com/BioAIEvolu/dsh-md-studio/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5%20%7C%200.3.0%2B-blue)](https://github.com/deepseek-ai/deepseek-harness)
 [![中文文档](https://img.shields.io/badge/docs-中文-green)](README.md)
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-md-studio?style=flat-square)](https://github.com/BioAIEvolu/dsh-md-studio/issues)
 [![Discussions](https://img.shields.io/github/discussions/BioAIEvolu/dsh-md-studio?style=flat-square)](https://github.com/BioAIEvolu/dsh-md-studio/discussions)
@@ -58,7 +58,7 @@ DeepSeek Harness's right-sidebar preview is great — except ` ```mermaid ` bloc
 
 ## 🚀 Install
 
-> Requires DeepSeek Harness `0.2.2-rc.5+` (validated on 0.2.2-rc.5; see [Compatibility](#️-compatibility))
+> Requires DeepSeek Harness `0.2.2-rc.5+` (supports `0.3.0+`, validated on `0.2.2-rc.5` and `0.3.0-rc.2`; see [Compatibility](#️-compatibility))
 
 **Option 1 · In-app plugin market (dshmarket)** — search `dsh-md-studio`.
 
@@ -110,7 +110,7 @@ File reading, paging, reload and lifecycle remain DSH's job — the plugin only 
 
 ## ⚠️ Compatibility
 
-- Built for **DSH `0.2.2-rc.5`** (validated on 0.2.2-rc.5) (`engines.dsh: >=0.2.2-rc.5 <0.3.0-0`); other versions unverified — open an issue if the slot API changes
+- Built for **DSH `0.2.2-rc.5+` / `0.3.0+`** (validated on `0.2.2-rc.5` and `0.3.0-rc.2`, `engines.dsh: >=0.2.2-rc.5`, compatible with React 18 / React 19 client runtimes and the DSH 0.3.0 `useTheme` standard prop) — open an issue if the slot API changes
 - Limits: 2M chars per document, 50k chars / 2000 lines / 2000 edges per diagram
 - Sanitized Mermaid output: diagram interactions and external references are disabled
 

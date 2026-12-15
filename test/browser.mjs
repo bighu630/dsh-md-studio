@@ -61,9 +61,13 @@ const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: 1060, height: 980 }, acceptDownloads: true });
 const errors = [], network = [];
 page.on('pageerror', e => { errors.push(e.message); console.log('::error::PROBE pageerror: ' + __fmtErr(e)); });
+const consoleErrors = [];
+page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
 await page.route('**/*', route => { network.push(route.request().url()); return route.abort(); });
 await page.setContent('<html lang="zh-CN"><head><base href="http://127.0.0.1:3080/"></head><body style="margin:0"><main id="preview"></main></body></html>');
 await page.addScriptTag({path: resolve(root, 'test/react-runtime.js')});
+const reactVersion = await page.evaluate(() => window.__testReact.version);
+assert.ok(reactVersion.startsWith('19.'), `DSH 0.3.0+ browser test must run on React 19, got ${reactVersion}`);
 await page.evaluate(() => {
   window.__ModuleLoader__ = { load: reg => { window.__registration = reg; } };
 });
@@ -79,14 +83,33 @@ const registration = await page.evaluate(() => {
   preexisting.innerHTML = '<pre><code>flowchart LR\n A[挂载前已存在] --> B[也会被渲染]</code></pre>';
   window.__chat.appendChild(preexisting);
   document.body.appendChild(window.__chat);
-  const ctx = { get(name) { return name === 'sidebarRight' ? { openResource: url => { window.__opened = url; } } : undefined; }, effect(fn) { const d = fn(); if (typeof d === 'function') window.__effects.push(d); return d; }, slots: {
+  const listeners = new Map();
+  window.__themeState = { active: { id: 'light', colorScheme: 'light' }, revision: 1 };
+  window.__emitTheme = (next) => {
+    window.__themeState = next;
+    for (const fn of [...(listeners.get('theme/change') || [])]) fn(next);
+  };
+  const ctx = {
+    get(name) {
+      if (name === 'sidebarRight') return { openResource: url => { window.__opened = url; } };
+      if (name === 'theme') return { getTheme: () => window.__themeState };
+      return undefined;
+    },
+    on(event, fn) {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(fn);
+      return () => listeners.get(event)?.delete(fn);
+    },
+    effect(fn) { const d = fn(); if (typeof d === 'function') window.__effects.push(d); return d; },
+    slots: {
     inject(name, fn) { if (name !== 'sidebar.right.tab.document') throw new Error('Wrong slot '+name); const d = fn(); window.__effects.push(d); return d; },
     register(options, component) { window.__slot = {options,component}; return () => { window.__slot = null; }; }
-  }};
+    },
+  };
   mod.apply(ctx);
   window.__root = window.__testCreateRoot(document.querySelector('#preview'));
-  window.__render = (text, eof = true) => window.__root.render(window.__testReact.createElement(window.__slot.component, {
-    content: {kind:'text', text, pages:[], eof}, resourceAddress:'dsh-resource://file/session/test-session/demo.md', useResource: () => ({value:{absolutePath:'D:/demo.md'}})
+  window.__render = (text, eof = true, extraProps = {}) => window.__root.render(window.__testReact.createElement(window.__slot.component, {
+    content: {kind:'text', text, pages:[], eof}, resourceAddress:'dsh-resource://file/session/test-session/demo.md', useResource: () => ({value:{absolutePath:'D:/demo.md'}}), ...extraProps
   }));
   return { id: window.__registration.id, options: window.__slot.options, status: window.__dshMdStudio };
 });
@@ -307,6 +330,45 @@ await page.waitForFunction(() => document.querySelectorAll('#chat-simulator .mds
 assert.equal(await page.locator('#chat-simulator .mds-diagram').count(), 2);
 await page.evaluate(() => document.body.setAttribute('data-ds-dark-theme', ''));
 await page.waitForFunction(() => document.querySelectorAll('#chat-simulator .mds-diagram[data-state="ok"] svg').length === 2);
+// DSH 0.3.0+ theme service (`theme/change`) and standard `useTheme` Slot prop.
+await page.evaluate(() => {
+  document.body.removeAttribute('data-ds-dark-theme');
+  window.__emitTheme({ active: { id: 'dark', colorScheme: 'dark' }, revision: 2 });
+});
+await page.waitForFunction(() => document.querySelectorAll('#chat-simulator .mds-diagram[data-state="ok"] svg').length === 2);
+const diagramsBeforeFontOnlyChange = await page.evaluate(() => window.__dshMdStudio.diagrams);
+await page.evaluate(() => {
+  window.__emitTheme({ active: { id: 'dark', colorScheme: 'dark' }, revision: 3 });
+});
+await page.waitForTimeout(550);
+assert.equal(await page.evaluate(() => window.__dshMdStudio.diagrams), diagramsBeforeFontOnlyChange, 'same colorScheme theme/change must not rebuild chat diagrams');
+await page.evaluate(() => {
+  window.__emitTheme({ active: { id: 'light', colorScheme: 'light' }, revision: 4 });
+});
+await page.waitForFunction(() => document.querySelectorAll('#chat-simulator .mds-diagram[data-state="ok"] svg').length === 2);
+await page.evaluate(() => {
+  window.__useThemeScheme = 'light';
+  window.__useThemeListeners = new Set();
+  const useTheme = (selector) => {
+    const [snap, setSnap] = window.__testReact.useState(() => ({ active: { id: window.__useThemeScheme, colorScheme: window.__useThemeScheme } }));
+    window.__testReact.useEffect(() => {
+      const onChange = (scheme) => setSnap({ active: { id: scheme, colorScheme: scheme } });
+      window.__useThemeListeners.add(onChange);
+      return () => window.__useThemeListeners.delete(onChange);
+    }, []);
+    return selector(snap);
+  };
+  window.__render('```mermaid\nflowchart LR\n  T1[useTheme] --> T2[DSH 0.3]\n```', true, { useTheme });
+});
+await page.waitForSelector('.mds-document[data-state="ready"]', { timeout: 60000 });
+const diagramsBeforeUseThemeFlip = await page.evaluate(() => window.__dshMdStudio.diagrams);
+await page.evaluate(() => {
+  window.__useThemeScheme = 'dark';
+  for (const fn of window.__useThemeListeners) fn('dark');
+});
+await page.waitForFunction((prev) => window.__dshMdStudio.diagrams > prev, diagramsBeforeUseThemeFlip, { timeout: 60000 });
+await page.waitForSelector('.mds-document[data-state="ready"]', { timeout: 60000 });
+await page.evaluate(() => document.body.setAttribute('data-ds-dark-theme', ''));
 // v1.3.2: document-side widget — explicit mds-diagram fence AND bare-svg fence both hydrate.
 await page.evaluate(text => window.__render(text), [
   '## 组件图',
@@ -387,8 +449,9 @@ const status = await page.evaluate(() => ({...window.__dshMdStudio}));
 await page.evaluate(() => { window.__root.unmount(); window.__effects.reverse().forEach(d=>d?.()); });
 assert.equal(await page.locator('style[data-plugin="dsh-md-studio"]').count(), 0);
 assert.equal(errors.length, 0, JSON.stringify(errors));
+assert.equal(consoleErrors.length, 0, JSON.stringify(consoleErrors));
 assert.equal(network.length, 0, 'Renderer should make zero network requests: '+JSON.stringify(network));
-const result = {passed:true,browser:await browser.version(),nativeSlot:registration.options.key,svgDiagrams:6,externalRequests:network.length,pageErrors:errors.length,checks:['GFM table','task lists','footnotes','inline and block KaTeX','syntax highlight','four Mermaid types','mermaid syntax auto-repair','mermaid bare-quote auto-repair','source toggle','fullscreen','SVG download','dark theme rerender','invalid diagram isolation','HTML sanitization','file switching','plugin disposal','chat mermaid rendering','chat streaming stability','chat no-double-render','chat bare-svg widget','plain code untouched','chat theme rebuild','doc mds-diagram widget','doc bare-svg widget','chat disposal'],status};
+const result = {passed:true,browser:await browser.version(),react:reactVersion,nativeSlot:registration.options.key,svgDiagrams:6,externalRequests:network.length,pageErrors:errors.length,consoleErrors:consoleErrors.length,checks:['React 19 runtime','GFM table','task lists','footnotes','inline and block KaTeX','syntax highlight','four Mermaid types','mermaid syntax auto-repair','mermaid bare-quote auto-repair','source toggle','fullscreen','SVG download','dark theme rerender','invalid diagram isolation','HTML sanitization','file switching','plugin disposal','chat mermaid rendering','chat streaming stability','chat no-double-render','chat bare-svg widget','plain code untouched','chat theme rebuild','DSH 0.3 theme/change event','DSH 0.3 useTheme standard prop','doc mds-diagram widget','doc bare-svg widget','chat disposal'],status};
 await writeFile(resolve(root,'test/artifacts/result.json'),JSON.stringify(result,null,2));
 console.log(JSON.stringify(result,null,2));
 await browser.close();

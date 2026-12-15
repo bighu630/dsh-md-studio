@@ -2,6 +2,15 @@
 
 本项目所有显著变更都记录在此文件中。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循语义化版本。
 
+## [1.3.18] - 2026-12-15
+
+### 兼容与变更
+
+- **支持 DSH v0.3.0 及以上版本**：`engines.dsh` 调整为 `>=0.2.2-rc.5`（移除 `<0.3.0-0` 上限，在保留 `0.2.2-rc.5` 兼容的同时支持 `0.3.0-rc.2` 及 `0.3.0+`）。
+- **适配 DSH 0.3.0 `useTheme` 标准 Prop 与 `ctx.theme`**：右侧文档预览组件 `MarkdownBody` 优先使用 Slot 标准 `useTheme(s => s?.active?.colorScheme === 'dark')` 感知明暗主题，旧版宿主自动回退到 DOM 属性监听；对话流渲染器可选订阅 `ctx.on('theme/change')` 并按 `colorScheme` 去重，避免仅调整字号/字体时重复重绘 Mermaid 图表。
+- **React 19 客户端运行时回归验证**：浏览器测试运行时从 React 18.3.1 升级到 React 19.3.1（对齐 DSH 0.3.0 客户端运行时），新增 React 19 运行时断言、`useTheme` 切换测试与 `theme/change` 去重测试，确保零页面报错、零控制台报错。
+- 同步更新中英文 README、`COMPATIBILITY.md`、`market-index.json` 与 `scripts/generate-market-index.cjs`。
+
 ## [1.3.17] - 2026-12-10
 
 ### 变更

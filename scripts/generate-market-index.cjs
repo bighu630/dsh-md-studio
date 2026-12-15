@@ -49,14 +49,14 @@ const index = {
       },
       versions: [
         {
-          version: "1.3.17",
+          version: "1.3.18",
           publishTimestamp: Math.floor(Date.now() / 1000),
           source: {
             type: "npm",
             registry: "https://registry.npmjs.org/"
           },
           engines: {
-            dsh: ">=0.2.2-rc.5 <0.3.0-0"
+            dsh: ">=0.2.2-rc.5"
           }
         }
       ]
